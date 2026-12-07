@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 import hashlib
+import hmac
 
 
 DB_PATH = Path(__file__).resolve().parent / "instance" / "calendar.db"
@@ -16,6 +17,8 @@ def get_db():
     conn.execute("PRAGMA busy_timeout = 5000")
 
     return conn
+
+# ====== concider if these are required =========
 
 def get_poll_details(poll_id): #actually, do i need this, or can i just use create_poll to commit those to values 
     """Query db to get latest poll_id & Admin token-- generate the 2 urls needed. """
@@ -34,6 +37,23 @@ def get_poll_details(poll_id): #actually, do i need this, or can i just use crea
         return dict(row) if row else None
     finally:
         conn.close()
+
+def verify_admin_token(poll, supplied_token):
+    """Check whether a supplied token belongs to the organizer."""
+
+    if not poll or not supplied_token:
+        return False
+
+    supplied_hash = hashlib.sha256(
+        supplied_token.encode()
+    ).hexdigest()
+
+    return hmac.compare_digest(
+        poll["admin_token"],
+        supplied_hash
+    )
+
+# ====== end =========
 
 
 def init_db():
@@ -139,7 +159,7 @@ def create_poll(title, start_date, end_date): #SEVEN DAYSS MUAHAHHAHAAH
     return poll_id, admin_token
 
 
-def get_recent_polls(limit=10):
+def get_recent_polls(limit=2):
     conn = get_db()
 
     try:

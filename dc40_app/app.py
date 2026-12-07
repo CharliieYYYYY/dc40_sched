@@ -1,9 +1,22 @@
-from datetime import date
 import calendar
 import streamlit as st
-from database import init_db, create_poll, get_db, get_recent_polls #need? heck it just import why not. 
+import os
+from datetime import date
+from database import init_db, create_poll,get_poll_details, get_db, verify_admin_token, get_recent_polls #need? heck it just import why not. remove later.
+from urllib.parse import urlencode
+
+#====== initial inits and declarations of vars =======
 
 init_db()
+
+BASE_URL = os.getenv(
+    "APP_BASE_URL",
+    "http://localhost:8501"
+).rstrip("/")
+
+
+# Current year, used to populate the dropdown. TODO: +8
+current_year = date.today().year
 
 #FRONT END SHIT MUDDA FUCKING HECK WTS IS THIS I HATE THIS. 
 
@@ -17,10 +30,7 @@ st.set_page_config(
 #big letters
 st.title("DC40 copywritee lateeeeerrrrrrfjdksal;fjds;al")
 st.write("Behold the Puns")
-
-
-# Current year, used to populate the dropdown. TODO: +8 
-current_year = date.today().year
+ 
 
 #WHY WONT THE DOCUMENTATION WORK FUCKING SHITBALLS TODO SOMETHINGGGG UGH GET IT FUCKING WORKING.
 #WHERE IS THIS. IF ITS NOT ON THE PAGE WHY AM I ASKED TO DO THIS.
@@ -94,20 +104,38 @@ if submitted:
                 start_date=start_date,
                 end_date=end_date
             )
-            st.session_state["latest_admin_token"] = admin_token #TODO why do i need this? ah. session state is for session memory. 
 
-            st.success("does this work?")
+            # ====== URL CONSTUCTRION TIME ======
+            user_query = urlencode({"poll":poll_id})
+            user_url = f"{BASE_URL}/?{user_query}"
 
-            st.write("**Poll:**", title)
+            admin_query = urlencode({
+                "poll": poll_id,
+                "admin":admin_token
+            })
+            admin_url = f"{BASE_URL}/?{admin_query}"
+
+            # Retain the generated links across Streamlit reruns.
+            st.session_state["latest_created_poll"] = {
+                "title": title.strip(),
+                "poll_id": poll_id,
+                "user_url": user_url,
+                "admin_url": admin_url,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat()
+            }
+
+            #TODO: UGH HIERARCHY OF WORDS. 
+            st.success("YAYYY!")
             st.write(
-                "**Date:**",
-                f"{start_date} to {end_date}"
-            )
-            st.write("**Poll ID:**", poll_id) #TODO: WHY GOT 2 OMGAHHHHH
-            st.write("**Poll ID:**", poll_id)
+                "Poll:", title,
+                "User URL:", user_url,
+                "Admin URL (Do not share):", admin_url
+                )
 
         except Exception as error:
-            st.error(f"Jialat: {error}")
+            st.error(f"Something went wrong: {error}")
+ 
 
 st.divider()
 st.subheader("twest")
@@ -120,7 +148,6 @@ polls = get_recent_polls(1)
 if polls:
     st.dataframe(
         polls,
-        width=True,
         hide_index=True
     )
 else:
