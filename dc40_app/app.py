@@ -61,7 +61,7 @@ with st.form("MASTER FORM"):
 if submitted:
 
     if not title.strip():
-        st.error("eh... you...neh put title. my system aint smart enough to come up with one for ya...yet.")
+        st.error("if this error msg works: eh... you...neh put title. my system aint smart enough to come up with one for ya...yet.")
 
     else:
         # Convert the selected month name into a number.
@@ -94,7 +94,7 @@ if submitted:
                 start_date=start_date,
                 end_date=end_date
             )
-            st.session_state["latest_admin_token"] = admin_token #TODO why do i need this?
+            st.session_state["latest_admin_token"] = admin_token #TODO why do i need this? ah. session state is for session memory. 
 
             st.success("does this work?")
 
@@ -104,15 +104,16 @@ if submitted:
                 f"{start_date} to {end_date}"
             )
             st.write("**Poll ID:**", poll_id) #TODO: WHY GOT 2 OMGAHHHHH
+            st.write("**Poll ID:**", poll_id)
 
         except Exception as error:
-            st.error(f"Something went wrong: {error}")
+            st.error(f"Jialat: {error}")
 
 st.divider()
 st.subheader("twest")
 
 # try: 
-polls = get_recent_polls(10)
+polls = get_recent_polls(1)
 # except:
     # print("NO")
 

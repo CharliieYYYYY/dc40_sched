@@ -17,6 +17,24 @@ def get_db():
 
     return conn
 
+def get_poll_details(poll_id): #actually, do i need this, or can i just use create_poll to commit those to values 
+    """Query db to get latest poll_id & Admin token-- generate the 2 urls needed. """
+
+    conn = get_db()
+
+    try:
+        row = conn.executescript(""" 
+            SELECT id, admin_token
+            FROM polls 
+            WHERE id = ?
+            """, 
+            (poll_id,)
+        ).fetchone()
+
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
 
 def init_db():
     conn = get_db()
