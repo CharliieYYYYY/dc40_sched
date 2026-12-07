@@ -8,7 +8,8 @@
     c. updates all user and admin pages to show heat map. 
     d. (future?) to allow everyone to agree on dates.  
 3. link user/admin urls to pages. 
-4. Connect CloudFlare tunnel?
+4. Connect CloudFlare tunnel? -- read up on what AY suggested. 
 
 # ====== Future additions =========
 Add google/apple calendar
+
