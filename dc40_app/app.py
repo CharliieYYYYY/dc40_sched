@@ -73,6 +73,8 @@ if submitted:
     if not title.strip():
         st.error("if this error msg works: eh... you...neh put title. my system aint smart enough to come up with one for ya...yet.")
 
+    #!!!!!!!!! DO A DUPLICATION CHECK. !!!!!!!!!!
+
     else:
         # Convert the selected month name into a number.
         month_number = list(calendar.month_name).index(
@@ -125,7 +127,7 @@ if submitted:
                 "end_date": end_date.isoformat()
             }
 
-            #TODO: UGH HIERARCHY OF WORDS. 
+            #TODO: UGH HIERARCHY OF WORDS. fix. 
             st.success("YAYYY!")
             st.write(
                 "Poll:", title,

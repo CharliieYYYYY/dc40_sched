@@ -8,6 +8,8 @@ import hmac
 DB_PATH = Path(__file__).resolve().parent / "instance" / "calendar.db"
 
 
+# TODO: CREATE POLL NAME DUPLICATION CHECK FUNCTION
+
 def get_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 

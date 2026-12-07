@@ -1,0 +1,14 @@
+1. create user (schedule creation submission) and 
+    a. Check if forms are concurrent. 
+    b. learn how to display calendars as forms. 
+    c. submit user inputs to db. 
+2. admin (heatmap generation) pages.
+    a. see if we can know how many people responded. 
+    b. hit a big red button to generate heat map. 
+    c. updates all user and admin pages to show heat map. 
+    d. (future?) to allow everyone to agree on dates.  
+3. link user/admin urls to pages. 
+4. Connect CloudFlare tunnel?
+
+# ====== Future additions =========
+Add google/apple calendar
