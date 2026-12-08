@@ -28,11 +28,13 @@ def get_poll_details(poll_id): #actually, do i need this, or can i just use crea
     conn = get_db()
 
     try:
-        row = conn.executescript(""" 
-            SELECT id, admin_token
-            FROM polls 
+        row = conn.execute(
+            """
+            SELECT id, title, start_date, end_date,
+                   created_at, expires_at, closed
+            FROM polls
             WHERE id = ?
-            """, 
+            """,
             (poll_id,)
         ).fetchone()
 
@@ -77,6 +79,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             poll_id TEXT NOT NULL,
             participant_token TEXT NOT NULL,
+            alias TEXT NOT NULL,
             submitted_at TEXT NOT NULL,
             UNIQUE(poll_id, participant_token),
             FOREIGN KEY (poll_id) REFERENCES polls(id)
@@ -95,6 +98,19 @@ def init_db():
         );
     """)
 
+    response_columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(responses)")
+    }
+
+    if "alias" not in response_columns:
+        conn.execute(
+            """
+            ALTER TABLE responses
+            ADD COLUMN alias TEXT NOT NULL DEFAULT 'Anonymous'
+            """
+        )
+
     conn.commit()
     conn.close()
 
@@ -106,7 +122,7 @@ def create_poll(title, start_date, end_date): #SEVEN DAYSS MUAHAHHAHAAH
     xianzai = datetime.now(timezone.utc)
     expires_at = xianzai + timedelta(days=2) #no need timezones, i'm just creatign a counter of days. 
 
-    #eh sia la admin security needs secrets and hashes. wait do we? its just amongst friends and idt anyone can hack.but... hack what. to see when we busy meh?
+    #eh sia la admin security needs secrets and hashes.... for the admin page........
     #add first and it'll make sense. 
     #do we need a uuid or simple counter will do?
     #What if i do a counter fro the amt of hrs of sleep i have 
@@ -177,5 +193,94 @@ def get_recent_polls(limit=2):
 
         return [dict(row) for row in rows]
 
+    finally:
+        conn.close()
+
+def get_response(poll_id, participant_token):
+    conn = get_db()
+    try:
+        response = conn.execute(
+            """
+            SELECT id, alias
+            FROM responses
+            WHERE poll_id = ? AND participant_token = ?
+            """,
+            (poll_id, participant_token)
+        ).fetchone()
+
+        if response is None:
+            return None, {}
+
+        availability_rows = conn.execute(
+            """
+            SELECT date, status
+            FROM availability
+            WHERE response_id = ?
+            """,
+            (response["id"],)
+        ).fetchall()
+
+        availability = {
+            row["date"]: row["status"]
+            for row in availability_rows
+        }
+
+        return dict(response), availability
+    finally:
+        conn.close()
+
+
+def save_response(poll_id, participant_token, alias, availability):
+    from datetime import datetime, timezone
+
+    submitted_at = datetime.now(timezone.utc).isoformat()
+
+    conn = get_db()
+    try:
+        conn.execute(
+            """
+            INSERT INTO responses (
+                poll_id, participant_token, alias, submitted_at
+            )
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(poll_id, participant_token)
+            DO UPDATE SET
+                alias = excluded.alias,
+                submitted_at = excluded.submitted_at
+            """,
+            (poll_id, participant_token, alias, submitted_at)
+        )
+
+        response = conn.execute(
+            """
+            SELECT id FROM responses
+            WHERE poll_id = ? AND participant_token = ?
+            """,
+            (poll_id, participant_token)
+        ).fetchone()
+
+        response_id = response["id"]
+
+        # Replace the participant's previous availability choices
+        conn.execute(
+            "DELETE FROM availability WHERE response_id = ?",
+            (response_id,)
+        )
+
+        conn.executemany(
+            """
+            INSERT INTO availability (response_id, date, status)
+            VALUES (?, ?, ?)
+            """,
+            [
+                (response_id, date_string, status)
+                for date_string, status in availability.items()
+            ]
+        )
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

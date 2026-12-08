@@ -13,3 +13,8 @@
 # ====== Future additions =========
 Add google/apple calendar
 
+
+
+
+bug fixes: 
+refuse duplicate poll names. 

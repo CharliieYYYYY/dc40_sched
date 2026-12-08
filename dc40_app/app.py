@@ -1,8 +1,16 @@
 import calendar
 import streamlit as st
 import os
-from datetime import date
-from database import init_db, create_poll,get_poll_details, get_db, verify_admin_token, get_recent_polls #need? heck it just import why not. remove later.
+import secrets
+from datetime import date, timedelta
+from database import (
+    init_db,
+    create_poll,
+    get_recent_polls,
+    get_poll_details,
+    get_response,
+    save_response,
+)
 from urllib.parse import urlencode
 
 #====== initial inits and declarations of vars =======
