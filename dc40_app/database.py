@@ -56,6 +56,12 @@ def init_db():
         );
     """)
 
+    conn.execute("""
+    CREATE UNIQUE INDEX IF NOT EXISTS
+    this_poll_name_has_been_taken
+    ON polls(lower(trim(title)))
+    """)
+
     response_columns = {
         row["name"]
         for row in conn.execute("PRAGMA table_info(responses)")
@@ -65,7 +71,7 @@ def init_db():
         conn.execute(
             """
             ALTER TABLE responses
-            ADD COLUMN alias TEXT NOT NULL DEFAULT 'Anonymous'
+            ADD COLUMN alias TEXT NOT NULL DEFAULT 'Nony'
             """
         )
 
@@ -99,7 +105,7 @@ def create_poll(title, start_date, end_date): #SEVEN DAYSS MUAHAHHAHAAH
 
     conn = get_db()
 
-    try: #still no understand the ??????. need more of them. but why do we parameterise when we already have the params right there? hello??????????
+    try: 
         conn.execute(
             """
             INSERT INTO polls (
@@ -135,9 +141,7 @@ def create_poll(title, start_date, end_date): #SEVEN DAYSS MUAHAHHAHAAH
 
     return poll_id, admin_token
 
-# ====== concider if these are required =========
-
-def get_poll_details(poll_id): #actually, do i need this, or can i just use create_poll to commit those to values 
+def get_poll_details(poll_id): #actually, do i need this, or can i just use create_poll to commit those to values we shall see. 
     """Query db to get latest poll_id & Admin token-- generate the 2 urls needed. """
 
     conn = get_db()
@@ -156,6 +160,25 @@ def get_poll_details(poll_id): #actually, do i need this, or can i just use crea
     finally:
         conn.close()
 
+def poll_name_exists(title):
+    conn = get_db()
+
+    try:
+        row = conn.execute(
+            """
+            SELECT 1
+            FROM polls
+            WHERE lower(trim(title)) = lower(trim(?))
+            LIMIT 1
+            """,
+            (title,)
+        ).fetchone()
+
+        return row is not None
+
+    finally:
+        conn.close()
+
 def verify_admin_token(poll, supplied_token):
     """Check whether a supplied token belongs to the organizer."""
 
@@ -171,41 +194,7 @@ def verify_admin_token(poll, supplied_token):
         supplied_hash
     )
 
-# ====== end =========
 
-
-def get_response(poll_id, participant_token):
-    conn = get_db()
-    try:
-        response = conn.execute(
-            """
-            SELECT id, alias
-            FROM responses
-            WHERE poll_id = ? AND participant_token = ?
-            """,
-            (poll_id, participant_token)
-        ).fetchone()
-
-        if response is None:
-            return None, {}
-
-        availability_rows = conn.execute(
-            """
-            SELECT date, status
-            FROM availability
-            WHERE response_id = ?
-            """,
-            (response["id"],)
-        ).fetchall()
-
-        availability = {
-            row["date"]: row["status"]
-            for row in availability_rows
-        }
-
-        return dict(response), availability
-    finally:
-        conn.close()
 
 
 def save_response(poll_id, participant_token, alias, availability):
@@ -262,3 +251,38 @@ def save_response(poll_id, participant_token, alias, availability):
         raise
     finally:
         conn.close()
+
+def get_response(poll_id, user_token):
+    conn = get_db()
+    try:
+        response = conn.execute(
+            """
+            SELECT id, alias
+            FROM responses
+            WHERE poll_id = ? AND user_token = ?
+            """,
+            (poll_id, user_token)
+        ).fetchone()
+
+        if response is None:
+            return None, {}
+
+        availability_rows = conn.execute(
+            """
+            SELECT date, status
+            FROM availability
+            WHERE response_id = ?
+            """,
+            (response["id"],)
+        ).fetchall()
+
+        availability = {
+            row["date"]: row["status"]
+            for row in availability_rows
+        }
+
+        return dict(response), availability
+    finally:
+        conn.close()
+
+

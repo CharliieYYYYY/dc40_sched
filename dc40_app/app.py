@@ -38,17 +38,146 @@ st.set_page_config(
 #big letters
 st.title("DC40 copywritee lateeeeerrrrrrfjdksal;fjds;al")
 st.write("Behold the Puns")
- 
+
+# Read the poll ID from the URL
+poll_id = st.query_params.get("poll")
+
+if poll_id:
+    poll = get_poll_details(poll_id)
+
+    if poll is None:
+        st.error("Nope. Poll ain't in the clouds.")
+        st.stop()
+
+    st.title(poll["title"])
+    st.write(
+        f"the dates you requested, o' Great One: {poll['start_date']} to {poll['end_date']}"
+    )
+
+    if poll["closed"]:
+        st.warning("Too bad, this poll orh orh already.")
+        st.stop()
+    else: #NO THIS IS SO DUMB. WTF. 
+        st.success("Lai, let's do this.")
+        token_key = f"user_token_{poll_id}"
+
+        if token_key not in st.session_state:
+            st.session_state[token_key] = secrets.token_urlsafe(32)
+
+        user_token = st.session_state[token_key]
+        existing_response, existing_availability = get_response(
+        poll_id,
+        user_token
+        )
+
+        default_alias = (
+        existing_response["alias"]
+        if existing_response
+        else ""
+    )
+        start_date = date.fromisoformat(poll["start_date"])
+        end_date = date.fromisoformat(poll["end_date"])
+
+        dates = []
+        current_date = start_date
+
+        while current_date <= end_date:
+            dates.append(current_date)
+            current_date += timedelta(days=1)
+
+        status_options = [
+            "Available",
+            "Unavailable",
+            "Undecided"
+        ]
+
+        status_values = {
+            "Available": "available",
+            "Unavailable": "unavailable",
+            "Undecided": "undecided"
+        }
+
+        st.subheader("WHEN WHEN WHEN")
+
+        with st.form("user_response_form"):
+            alias = st.text_input(
+                "Knock knock. Who dere?",
+                value=default_alias,
+                placeholder="e.g. NJAelf!"
+            )
+
+            st.write("WHENNNNNNNNNNNNNN")
+
+            selected_availability = {}
+
+            for selected_date in dates:
+                date_string = selected_date.isoformat()
+
+                existing_status = existing_availability.get(
+                    date_string,
+                    "undecided"
+                )
+
+                default_status = {
+                    "available": "Available",
+                    "unavailable": "Unavailable",
+                    "undecided": "Undecided"
+                }.get(existing_status, "Undecided")
+
+                selected_status = st.selectbox(
+                    selected_date.strftime("%A, %d %B %Y"),
+                    options=status_options,
+                    index=status_options.index(default_status),
+                    key=f"availability_{date_string}"
+                )
+
+                selected_availability[date_string] = (
+                    status_values[selected_status]
+                )
+
+            submitted = st.form_submit_button(
+                "COMMITTING.",
+                type="primary",
+                # use_container_width=True
+            )
+
+        if submitted:
+            if not alias.strip():
+                st.error("WHO.IS.YOUR.CHARACTER?!")
+            else:
+                try:
+                    save_response(
+                        poll_id=poll_id,
+                        user_token=user_token,
+                        alias=alias.strip(),
+                        availability=selected_availability
+                    )
+
+                    st.success("KTHX.")
+                    st.rerun()
+
+                except Exception as error:
+                    st.error(f"Ehh, cannot leh. why: {error}")
+
+        if existing_response:
+            st.caption(
+                f"YOU SHALL NOT PASS...as a mimic, {existing_response['alias']}. "
+                "use your CORRECC CHARACTER name."
+            )
+
+        st.stop()
+
+
 
 #WHY WONT THE DOCUMENTATION WORK FUCKING SHITBALLS TODO SOMETHINGGGG UGH GET IT FUCKING WORKING.
 #WHERE IS THIS. IF ITS NOT ON THE PAGE WHY AM I ASKED TO DO THIS.
 #oh its just my form name. boring. 
-with st.form("MASTER FORM"):
+with st.form("POLL CREATION FORM"):
 
     st.subheader("Ah, pray tell, when art thoust free? Speak now or forever hold thy peace")
 
     title = st.text_input(
-        "How do front enders do and write all these",
+        "What would you like people to sign up for?",
         placeholder="e.g. TPK TIME"
     )
 
@@ -74,22 +203,17 @@ with st.form("MASTER FORM"):
         # width=True
     )
 
-
-
 if submitted:
 
     if not title.strip():
         st.error("if this error msg works: eh... you...neh put title. my system aint smart enough to come up with one for ya...yet.")
 
-    #!!!!!!!!! DO A DUPLICATION CHECK. !!!!!!!!!!
 
     else:
-        # Convert the selected month name into a number.
         month_number = list(calendar.month_name).index(
             selected_month
         )
 
-        # Determine the first and last dates of the month.
         start_date = date(
             selected_year,
             month_number,
@@ -125,7 +249,7 @@ if submitted:
             })
             admin_url = f"{BASE_URL}/?{admin_query}"
 
-            # Retain the generated links across Streamlit reruns.
+            # Waht does session state do? it remains a mystery. why did the docs ask me to put it in? also a mystery.TODO: Find out. 
             st.session_state["latest_created_poll"] = {
                 "title": title.strip(),
                 "poll_id": poll_id,
@@ -135,7 +259,7 @@ if submitted:
                 "end_date": end_date.isoformat()
             }
 
-            #TODO: UGH HIERARCHY OF WORDS. fix. 
+            #TODO: UGH HIERARCHY OF WORDS. fix. FIXED. 
             st.success(f"YAYYY!   \n Poll created: {title}")
             st.write(
                 "User URL:", user_url, "  \n",
