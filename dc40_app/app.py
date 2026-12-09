@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from database import (
     init_db,
     create_poll,
-    get_recent_polls,
+    # get_recent_polls,
     get_poll_details,
     get_response,
     save_response,
@@ -136,29 +136,15 @@ if submitted:
             }
 
             #TODO: UGH HIERARCHY OF WORDS. fix. 
-            st.success("YAYYY!")
+            st.success(f"YAYYY!   \n Poll created: {title}")
             st.write(
-                "Poll:", title,
-                "User URL:", user_url,
-                "Admin URL (Do not share):", admin_url
+                "User URL:", user_url, "  \n",
+                "Admin URL (Do not share):", admin_url, "  \n", 
+                "Poll ID: ", poll_id
                 )
 
         except Exception as error:
             st.error(f"Something went wrong: {error}")
  
 
-st.divider()
-st.subheader("twest")
 
-# try: 
-polls = get_recent_polls(1)
-# except:
-    # print("NO")
-
-if polls:
-    st.dataframe(
-        polls,
-        hide_index=True
-    )
-else:
-    st.info("No polls have been created yet.")
