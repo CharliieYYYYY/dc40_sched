@@ -117,7 +117,7 @@ if poll_id:
                     date_string,
                     "undecided"
                 )
-
+            ###DUMB DUMB DUMB DUMBBBBBB###
                 default_status = {
                     "available": "Available",
                     "unavailable": "Unavailable",
@@ -140,6 +140,8 @@ if poll_id:
                 type="primary",
                 # use_container_width=True
             )
+
+            ### DUMB DUMB DUMB ###
 
         if submitted:
             if not alias.strip():
