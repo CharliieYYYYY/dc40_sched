@@ -30,13 +30,13 @@ current_year = date.today().year
 
 #the browser page thingy eh
 st.set_page_config(
-    page_title="DC40 copywritee lateeeeerrrrrrfjdksal;fjds;al",
+    page_title="DC40 yada yada copywritee lateeeeerrrr",
     page_icon="📅", #oooooh emojis! sah coot. 
     layout="centered"
 )
 
 #big letters
-st.title("DC40 copywritee lateeeeerrrrrrfjdksal;fjds;al")
+st.title("DC40 yada yada copywritee lateeeeerrr")
 st.write("Behold the Puns")
 
 # Read the poll ID from the URL
@@ -59,6 +59,7 @@ if poll_id:
         st.stop()
     else: #NO THIS IS SO DUMB. WTF. 
         st.success("Lai, let's do this.")
+        #Check if user has had a session. 
         token_key = f"user_token_{poll_id}"
 
         if token_key not in st.session_state:
