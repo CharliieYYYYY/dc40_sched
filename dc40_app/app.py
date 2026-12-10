@@ -22,13 +22,12 @@ BASE_URL = os.getenv(
     "http://localhost:8501"
 ).rstrip("/")
 
-
-# Current year, used to populate the dropdown. TODO: +8
+# TODO: +8
 current_year = date.today().year
 
 #FRONT END SHIT MUDDA FUCKING HECK WTS IS THIS I HATE THIS. 
 
-#the browser page thingy eh
+#====== the browser page thingy eh =======
 st.set_page_config(
     page_title="DC40 yada yada copywritee lateeeeerrrr",
     page_icon="📅", #oooooh emojis! sah coot. 
@@ -36,17 +35,21 @@ st.set_page_config(
 )
 
 #big letters
-st.title("DC40 yada yada copywritee lateeeeerrr")
+st.title("🎲 DC40 yada yada copywritee lateeeeerrr 🎲")
 st.write("Behold the Puns")
 
+# Check if this is a 
 # Read the poll ID from the URL
-poll_id = st.query_params.get("poll")
+poll_id = st.query_params.get("poll") #is this the right way to do this? hmm. huh. it is. 
 
+#if url has poll_id-- show new page. 
 if poll_id:
     poll = get_poll_details(poll_id)
 
+    # see what status of poll id. Error handle. 
+    
     if poll is None:
-        st.error("Nope. Poll ain't in the clouds.")
+        st.error("Nope. Poll ain't in the clouds. ☁️")
         st.stop()
 
     st.title(poll["title"])
@@ -54,12 +57,18 @@ if poll_id:
         f"the dates you requested, o' Great One: {poll['start_date']} to {poll['end_date']}"
     )
 
+    start_date = date.fromisoformat(poll["start_date"])
+    end_date = date.fromisoformat(poll["end_date"])
+
+    
     if poll["closed"]:
         st.warning("Too bad, this poll orh orh already.")
         st.stop()
-    else: #NO THIS IS SO DUMB. WTF. 
+
+    # ======================================= STOPPED HERE=========================================
+    else: #NO THIS IS SO DUMB. WTF. Did i write this unconscious lol. what. 
         st.success("Lai, let's do this.")
-        #Check if user has had a session. 
+        #Check if user has had a session. hang on-- this doenst differentiate between users. 
         token_key = f"user_token_{poll_id}"
 
         if token_key not in st.session_state:
@@ -71,13 +80,13 @@ if poll_id:
         user_token
         )
 
+        #???????
         default_alias = (
         existing_response["alias"]
         if existing_response
         else ""
     )
-        start_date = date.fromisoformat(poll["start_date"])
-        end_date = date.fromisoformat(poll["end_date"])
+
 
         dates = []
         current_date = start_date
@@ -146,7 +155,7 @@ if poll_id:
 
         if submitted:
             if not alias.strip():
-                st.error("WHO.IS.YOUR.CHARACTER?!")
+                st.error("WHO 👏🏽 IS 👏🏽 YOUR 👏🏽 CHARACTER?!")
             else:
                 try:
                     save_response(
@@ -177,7 +186,7 @@ if poll_id:
 #oh its just my form name. boring. 
 with st.form("POLL CREATION FORM"):
 
-    st.subheader("Ah, pray tell, when art thoust free? Speak now or forever hold thy peace")
+    st.subheader("📆 Ah, pray tell, when art thoust free? Speak now or forever hold thy peace 📆")
 
     title = st.text_input(
         "What would you like people to sign up for?",

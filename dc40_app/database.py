@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
-
+import streamlit as st
 
 DB_PATH = Path(__file__).resolve().parent / "instance" / "calendar.db"
 
@@ -285,4 +285,17 @@ def get_response(poll_id, user_token):
     finally:
         conn.close()
 
+def update_date_status(poll_id, date_string, selected_status):
+    state_key = f"availability_{poll_id}"
+
+    # get cal selections
+    selections = st.session_state.get(state_key, {}).copy()
+
+    # does this really get rid of it when you click again?
+    if selections.get(date_string) == selected_status:
+        selections.pop(date_string, None)
+    else:
+        selections[date_string] = selected_status
+
+    st.session_state[state_key] = selections
 
