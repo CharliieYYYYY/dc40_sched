@@ -285,6 +285,8 @@ def get_response(poll_id, user_token):
     finally:
         conn.close()
 
+
+# ================= Review again ====================
 def update_date_status(poll_id, date_string, selected_status):
     state_key = f"availability_{poll_id}"
 
