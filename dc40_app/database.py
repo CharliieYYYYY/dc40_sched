@@ -48,7 +48,7 @@ def init_db():
             response_id INTEGER NOT NULL,
             date TEXT NOT NULL,
             status TEXT NOT NULL CHECK (
-                status IN ('available', 'unavailable', 'undecided')
+                status IN ('can', 'cannot', 'mebs')
             ),
             PRIMARY KEY (response_id, date),
             FOREIGN KEY (response_id) REFERENCES responses(id)
@@ -293,7 +293,7 @@ def update_date_status(poll_id, date_string, selected_status):
     # get cal selections
     selections = st.session_state.get(state_key, {}).copy()
 
-    # does this really get rid of it when you click again?
+    # TEST: does this really get rid of it when you click again?
     if selections.get(date_string) == selected_status:
         selections.pop(date_string, None)
     else:
