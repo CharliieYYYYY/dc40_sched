@@ -26,7 +26,7 @@ init_db()
 
 BASE_URL = os.getenv(
     "APP_BASE_URL",
-    "http://localhost:8501"
+    "https://dc40scheduler.streamlit.app"
 ).rstrip("/")
 
 # TODO: +8
@@ -338,10 +338,10 @@ elif poll_id:
         # create indicators. 
         st.subheader("red orange greens")
 
-        selected_status = st.radio(
+        selected_status = st.pills(
             "choose option, then mark date. Test if this is the best way of doing this? ugh why won't the calendar function WORK. then i don't have to CODE IT ALL. STOOPID STREAMLIT. UGH",
-            options=["can", "mebs"],
-            horizontal=True,
+            ["can", "mebs"],
+            selection_mode = "single",
             key=f"status_{poll_id}"
         )
 
