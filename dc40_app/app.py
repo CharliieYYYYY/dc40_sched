@@ -28,20 +28,22 @@ BASE_URL = os.getenv(
 current_year = date.today().year
 
 #FRONT END SHIT MUDDA FUCKING HECK WTS IS THIS I HATE THIS. 
+# At dawn we organise. 
 
-#====== the browser page thingy eh =======
+#====== the browser page settings eh =======
 st.set_page_config(
     page_title="DC40 yada yada copywritee lateeeeerrrr",
     page_icon="📅", #oooooh emojis! sah coot. 
     layout="centered"
 )
 
-#big letters
+
+
 st.title("🎲 DC40 yada yada copywritee lateeeeerrr 🎲")
 st.write("Behold the Puns")
 
-# Check if this is a 
-# Read the poll ID from the URL
+# ==================================== URL WITH POLL_ID ===========================================
+# Read the poll ID from the URL. Cool you can just use this funct.
 poll_id = st.query_params.get("poll") #is this the right way to do this? hmm. huh. it is. 
 
 #if url has poll_id-- show new page. 
@@ -56,35 +58,40 @@ if poll_id:
 
     start_date = date.fromisoformat(poll["start_date"])
     end_date = date.fromisoformat(poll["end_date"])
-    current_month = date(start_date.year, start_date.month, 1)
+    period_date = date(start_date.year, start_date.month, 1)
+    year = period_date.year
+    month = period_date.month
 
     st.title(poll["title"])
     st.write(
-        f"the dates you requested, o' Great One: {current_month }"
+        f"the month you requested, o' Great One: {month} {year}"
     ) 
-    
+
+# ==================================== URL WITH POLL_ID ROUTING LOGIC ===========================================
     if poll["closed"]:
         st.warning("Too bad, this poll orh orh already.")
         st.stop()
 
-    
     else: 
         st.success("Lai, let's do this.")
         st.subheader("time for you to fill in form")
+
 
         alias = st.text_input(
             "Who art thoust?",
             placeholder="NJAELF!",
             key=f"alias_{poll_id}"
         )
+
+
         #Add button to submit
         st.divider()
 
-        # Select the status to apply to calendar dates
+        # create indicators. 
         st.subheader("red orange greens")
 
         selected_status = st.radio(
-            "choose option, then mark date",
+            "choose option, then mark date. Test if this is the best way of doing this? ugh why won't the calendar function WORK. then i don't have to CODE IT ALL. STOOPID STREAMLIT. UGH",
             options=["can", "cannot", "mebs"],
             horizontal=True,
             key=f"status_{poll_id}"
@@ -94,7 +101,7 @@ if poll_id:
         state_key = f"availability_{poll_id}"
         selections = st.session_state.get(state_key, {})
 
-        #HOLY SHIT YOU CAN USE EMOJIS
+        #HOLY SHIT YOU CAN USE EMOJIS. OHKAY. LETS USE THEM ON THE CAL. 
         status_symbols = {
             "can": "🟢",
             "cannot": "🔴",
@@ -102,41 +109,100 @@ if poll_id:
         }
 
         st.caption(
-            "click once for apply, twice for nah mate. wtf am i saying"
+        "click once to apply, twice to remove.... i think?"
         )
 
-        #what are these var names
-        while current_month <= end_date:
-            year = current_month.year
-            month = current_month.month
-
+        #what are these var names. CHANGE. 
+        while period_date <= end_date:
+            
             st.subheader(
                 f"{calendar.month_name[month]} {year}"
             )
 
-            # create calendar. stupid cal cannot work. 
+#============================ create calendar ============================== How does cal creation logic work? 
+            
             weekday_columns = st.columns(7)
-            #JEEEEZ OKAY THINK OF LOGIC. 7 cols. then we have one day each. ah. zip time. 
+            days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            #JEEEEZ OKAY THINK OF LOGIC. 7 cols. then we have one day each
             for column, weekday in zip(
                 weekday_columns,
-                ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                days_of_week
             ):
                 with column:
-                    st.write(weekday) #Caption? write? 
+                    st.write(weekday)
 
-            # date handling: find first day of month. then 
+            # date handling: find first day of month and number of days in that month. 
             first_weekday, number_of_days = calendar.monthrange(
                 year, month
             )
+            #st.write(first_weekday, number_of_days)
 
-            # empty days before first day. 
+            # creat empty days before first day. start by creating a list of all empty days before the first weekday. 
             cells = [None] * first_weekday
 
+            #then the rest. 
+            for day_number in range(1, number_of_days + 1):
+                # st.write(day_number)
+                current_date = date(year, month, day_number)
+                # if current_date between start and end date then append to cells. else, none. 
+                if start_date <= current_date <= end_date:
+                    cells.append(current_date)
+                else:
+                    cells.append(None)
+
+            # give empty cells at end of month. WTF would this logic be? 
+            # i want to fill in all days in a 7*x grid. oh, check if cells are divisible by 7, else append none. LOOP TIME. 
+            while len(cells) % 7 != 0:
+                cells.append(None)
+            #start for loop to show all numbers within the month, in a 7 day grid. 
+            for start in range(0, len(cells), 7):
+                week = cells[start:start + 7]
+
+                for column, calendar_date in zip(weekday_columns, week):
+                    with column:
+                        if calendar_date is None:
+                            st.write(" ")
+                            continue
+
+                        date_string = calendar_date.isoformat()
+                        current_status = selections.get(date_string)
+
+                        symbol = status_symbols.get(current_status, "")
+
+                        st.button(
+                            f"{calendar_date.day} {symbol}",
+                            key=f"date_{poll_id}_{date_string}",
+                            use_container_width=True,
+                            on_click=update_date_status,
+                            args=(
+                                poll_id,
+                                date_string,
+                                selected_status
+                            )
+                        )
+                    # next month
+                    # if month == 12:
+                    #     current_month = date(year + 1, 1, 1)
+                    # else:
+                    #     current_month = date(year, month + 1, 1)
+
+                st.divider()
+
+                # Show a small summary of the current selections
+                st.subheader("Your selections")
+
+                for status in ["can", "cannot", "mebs"]:
+                    count = sum(
+                        1 for value in selections.values()
+                        if value == status
+                    )
+
+                st.write(f"{status_symbols[status]} {status}: {count} dates")
             # ======================================= STOPPED HERE=========================================
 
 
 
-
+# ======================================= POLL CREATION FORM ========================================
 #TODO: NEEDS IFS TO MAKE DISAPPEAR FROM USER FORM. AAAAAAAAAAAA
 
 with st.form("POLL CREATION FORM"):
@@ -170,6 +236,8 @@ with st.form("POLL CREATION FORM"):
         # width=True
     )
 
+
+#=========================================POLL CREATION FORM SUBMITTED ==================================
 if submitted:
     clean_title = title.strip()
 
@@ -178,7 +246,7 @@ if submitted:
 
     elif poll_name_exists(clean_title):
         st.error(
-            "have some originality "
+            "⛔ you wouldn't give your children the same name. ⛔"
             "choose another name for this poor poll."
         )
 
@@ -231,7 +299,7 @@ if submitted:
                 "start_date": start_date.isoformat(),
                 "end_date": end_date.isoformat()
             }
-
+#====================================DISPLAY URLS CREATED BY FORM =====================================
             st.success(f"YAYYY!   \n Poll created: {title}")
             st.write(
                 "User URL:", user_url, "  \n",
