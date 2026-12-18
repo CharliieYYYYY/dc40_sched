@@ -118,7 +118,7 @@ if poll_id and admin_token:
     st.subheader("When is the next sesh?!")
 
     st.write(
-        "🟢 YAY EVERYONE CAN! | "
+        "🟢 YAY EVERYONE CAN!"
         "🟠 less than half cannot"
     )
 

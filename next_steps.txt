@@ -19,3 +19,5 @@ Add google/apple calendar
 bug fixes: 
 refuse duplicate poll names. 
 rethink how admin page should function. flow. 
+inaccurate results stored, or displayed?
+heatmap not working. 
