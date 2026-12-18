@@ -77,11 +77,11 @@ if poll_id and admin_token:
         conn.close()
 
     if poll is None:
-        st.error("Poll not found.")
+        st.error("Where is poll? he must be lost and hungry.")
         st.stop()
 
     if not verify_admin_token(poll, admin_token):
-        st.error("Invalid admin link.")
+        st.error("where is admin? he must be lost and hungry.")
         st.stop()
 
     # STOP: ADMIN POLL LOOKUP AND TOKEN VERIFICATION
@@ -117,7 +117,7 @@ if poll_id and admin_token:
     st.divider()
     st.subheader("When is the next sesh?!")
 
-    st.caption(
+    st.write(
         "🟢 YAY EVERYONE CAN! | "
         "🟠 less than half cannot"
     )
