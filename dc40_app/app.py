@@ -5,13 +5,18 @@ import secrets
 from datetime import date, timedelta
 from database import (
     init_db,
+    get_db,
     create_poll,
     # get_recent_polls,
     get_poll_details,
     get_response,
     save_response,
     update_date_status, 
-    poll_name_exists
+    poll_name_exists, 
+    get_admin_availability,
+    verify_admin_token, 
+    get_poll_for_admin
+
 )
 from urllib.parse import urlencode
 
@@ -46,21 +51,246 @@ st.write("Behold the Puns")
 # Read the poll ID from the URL. Cool you can just use this funct.
 poll_id = st.query_params.get("poll") #is this the right way to do this? hmm. huh. it is. 
 
+try: 
+    admin_token = st.query_params.get("admin")  
+except: 
+    admin_token = None
+
+#logic for admin page
+if poll_id and admin_token:
+
+    conn = get_db()
+
+    try:
+        row = conn.execute(
+            """
+            SELECT *
+            FROM polls
+            WHERE id = ?
+            """,
+            (poll_id,)
+        ).fetchone()
+
+        poll = dict(row) if row else None
+
+    finally:
+        conn.close()
+
+    if poll is None:
+        st.error("Poll not found.")
+        st.stop()
+
+    if not verify_admin_token(poll, admin_token):
+        st.error("Invalid admin link.")
+        st.stop()
+
+    # STOP: ADMIN POLL LOOKUP AND TOKEN VERIFICATION
+
+    # ========================================================
+    # START: ADMIN HEATMAP PAGE
+    # ========================================================
+
+    st.title("LETS FIND A DATE")
+    st.header(poll["title"])
+
+    # date setup also needed on user page. move into a shared helper function.
+
+    start_date = date.fromisoformat(poll["start_date"])
+    end_date = date.fromisoformat(poll["end_date"])
+
+
+    if poll["closed"]:
+        st.warning("This poll is closed.")
+
+    summary = get_admin_availability(
+        poll_id,
+        start_date,
+        end_date
+    )
+
+    total_participants = summary[start_date.isoformat()]["total"]
+
+    st.write(f"no. of participants: {total_participants}")
+
+    # STOP: ADMIN DATABASE SUMMARY
+
+    st.divider()
+    st.subheader("When is the next sesh?!")
+
+    st.caption(
+        "🟢 YAY EVERYONE CAN! | "
+        "🟠 less than half cannot"
+    )
+
+    # cal generation. move into a shared helper function.
+
+    year = start_date.year
+    month = start_date.month
+
+    first_weekday, number_of_days = calendar.monthrange(year, month)
+
+    calendar_cells = [None] * first_weekday
+
+    for day_number in range(1, number_of_days + 1):
+
+        current_date = date(year, month, day_number)
+
+        if start_date <= current_date <= end_date:
+            calendar_cells.append(current_date)
+        else:
+            calendar_cells.append(None)
+
+    while len(calendar_cells) % 7 != 0:
+        calendar_cells.append(None)
+
+
+    # cal display. move into a shared helper function.
+
+    weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    weekday_columns = st.columns(7)
+
+    for column, weekday in zip(weekday_columns, weekdays):
+        column.markdown(f"**{weekday}**")
+
+    # CSS styling for the calendar dates.
+    # START: CALENDAR CSS
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stButton"] button {
+            min-height: 42px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+    # STOP: CALENDAR CSS
+
+    for week_start in range(0, len(calendar_cells), 7):
+
+        week = calendar_cells[week_start:week_start + 7]
+        columns = st.columns(7)
+
+        for column, calendar_date in zip(columns, week):
+
+            if calendar_date is None:
+                column.write("")
+                continue
+
+            date_string = calendar_date.isoformat()
+            day_summary = summary[date_string]
+
+            cannot_count = day_summary["cannot_count"]
+            mebs_count = day_summary["mebs_count"]
+            total = day_summary["total"]
+
+            # Determine the calendar colour.
+            if total == 0:
+                colour = None
+
+            elif cannot_count == 0 and mebs_count == 0:
+                colour = "🟢"
+
+            elif 0 < cannot_count < total / 2:
+                colour = "🟠"
+
+            else:
+                colour = None
+
+            # Display a coloured marker beside the date.
+            # No hover information is provided.
+            if colour:
+                button_label = f"{colour} {calendar_date.day}"
+            else:
+                button_label = str(calendar_date.day)
+
+            if column.button(
+                button_label,
+                key=f"admin_date_{poll_id}_{date_string}",
+                use_container_width=True
+            ):
+                st.session_state[
+                    f"admin_selected_date_{poll_id}"
+                ] = date_string
+
+    selected_date = st.session_state.get(
+        f"admin_selected_date_{poll_id}"
+    )
+
+    if selected_date:
+
+        st.divider()
+
+        selected_date_object = date.fromisoformat(selected_date)
+
+        st.subheader(
+            selected_date_object.strftime("%A, %d %B %Y")
+        )
+
+        day_summary = summary[selected_date]
+
+        can_column, mebs_column, cannot_column = (
+            st.columns(3)
+        )
+
+        with can_column:
+
+            st.markdown("### 🟢 can")
+            st.write(f"**{day_summary['can_count']}**")
+
+            if day_summary["can"]:
+                for alias in day_summary["can"]:
+                    st.write(f"- {alias}")
+            else:
+                st.write("None")
+
+        with mebs_column:
+
+            st.markdown("### 🟡 mebs")
+            st.write(f"**{day_summary['mebs_count']}**")
+
+            if day_summary["mebs"]:
+                for alias in day_summary["mebs"]:
+                    st.write(f"- {alias}")
+            else:
+                st.write("None")
+
+        with cannot_column:
+
+            st.markdown("### 🔴 cannot")
+            st.write(f"**{day_summary['cannot_count']}**")
+
+            if day_summary["cannot"]:
+                for alias in day_summary["cannot"]:
+                    st.write(f"- {alias}")
+            else:
+                st.write("None")
+
+    st.divider()
+
+    st.caption(f"Poll created: {poll['created_at']}")
+    st.caption(f"Poll expires: {poll['expires_at']}")
+
+    st.stop()
+
+
 #if url has poll_id-- show new page. 
-if poll_id:
+elif poll_id:
+
+    # to turn this into a funct. 
     poll = get_poll_details(poll_id)
+    start_date = date.fromisoformat(poll["start_date"])
+    end_date = date.fromisoformat(poll["end_date"])
+    # period_date = date(start_date.year, start_date.month, 1)
+    year = start_date.year
+    month = start_date.month
 
     # see what status of poll id. Error handle. 
     
     if poll is None:
         st.error("Nope. Poll ain't in the clouds. ☁️")
         st.stop()
-
-    start_date = date.fromisoformat(poll["start_date"])
-    end_date = date.fromisoformat(poll["end_date"])
-    # period_date = date(start_date.year, start_date.month, 1)
-    year = start_date.year
-    month = start_date.month
 
     st.title(poll["title"])
     st.write(
@@ -268,9 +498,7 @@ if poll_id:
     st.divider()
     st.stop()
 
-              
 
-            # ======================================= STOPPED HERE=========================================
 
 
 

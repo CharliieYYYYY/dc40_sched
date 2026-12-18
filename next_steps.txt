@@ -18,3 +18,4 @@ Add google/apple calendar
 
 bug fixes: 
 refuse duplicate poll names. 
+rethink how admin page should function. flow. 

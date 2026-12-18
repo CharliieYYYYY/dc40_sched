@@ -410,3 +410,21 @@ def get_admin_availability(
     finally:
         conn.close()
 
+
+def get_poll_for_admin(poll_id):
+    conn = get_db()
+
+    try:
+        row = conn.execute(
+            """
+            SELECT *
+            FROM polls
+            WHERE id = ?
+            """,
+            (poll_id,)
+        ).fetchone()
+
+        return dict(row) if row else None
+
+    finally:
+        conn.close()
