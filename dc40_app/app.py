@@ -16,7 +16,7 @@ from database import (
 from urllib.parse import urlencode
 
 #====== initial inits and declarations of vars =======
-
+# st.session_state.clear()
 init_db()
 
 BASE_URL = os.getenv(
@@ -58,13 +58,13 @@ if poll_id:
 
     start_date = date.fromisoformat(poll["start_date"])
     end_date = date.fromisoformat(poll["end_date"])
-    period_date = date(start_date.year, start_date.month, 1)
-    year = period_date.year
-    month = period_date.month
+    # period_date = date(start_date.year, start_date.month, 1)
+    year = start_date.year
+    month = start_date.month
 
     st.title(poll["title"])
     st.write(
-        f"the month you requested, o' Great One: {month} {year}"
+        f"the month you requested, o' Great One: {calendar.month_name[month]} {year}"
     ) 
 
 # ==================================== URL WITH POLL_ID ROUTING LOGIC ===========================================
@@ -76,13 +76,31 @@ if poll_id:
         st.success("Lai, let's do this.")
         st.subheader("time for you to fill in form")
 
+        token_key = f"participant_token_{poll_id}"
+
+        if token_key not in st.session_state:
+            st.session_state[token_key] = secrets.token_urlsafe(32)
+
+        participant_token = st.session_state[token_key]
+
+        # existing_response, existing_availability = get_response(
+        # poll_id,
+        # participant_token
+        # )
+        
+        # default_alias = (
+        # existing_response["alias"]
+        # if existing_response
+        # else ""
+        # )
 
         alias = st.text_input(
             "Who art thoust?",
             placeholder="NJAELF!",
             key=f"alias_{poll_id}"
         )
-
+        
+        st.write("Welcome, dear ", alias)
 
         #Add button to submit
         st.divider()
@@ -92,7 +110,7 @@ if poll_id:
 
         selected_status = st.radio(
             "choose option, then mark date. Test if this is the best way of doing this? ugh why won't the calendar function WORK. then i don't have to CODE IT ALL. STOOPID STREAMLIT. UGH",
-            options=["can", "cannot", "mebs"],
+            options=["can", "mebs"],
             horizontal=True,
             key=f"status_{poll_id}"
         )
@@ -104,106 +122,161 @@ if poll_id:
         #HOLY SHIT YOU CAN USE EMOJIS. OHKAY. LETS USE THEM ON THE CAL. 
         status_symbols = {
             "can": "🟢",
-            "cannot": "🔴",
+            # "cannot": "🔴",
             "mebs": "🟡"
         }
 
         st.caption(
         "click once to apply, twice to remove.... i think?"
         )
+        # Generate the months covered by the poll
 
         #what are these var names. CHANGE. 
-        while period_date <= end_date:
+        # while period_date <= end_date:
             
-            st.subheader(
-                f"{calendar.month_name[month]} {year}"
-            )
+        st.subheader(
+            f"{calendar.month_name[month]} {year}"
+        )
 
 #============================ create calendar ============================== How does cal creation logic work? 
-            
-            weekday_columns = st.columns(7)
-            days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            #JEEEEZ OKAY THINK OF LOGIC. 7 cols. then we have one day each
-            for column, weekday in zip(
-                weekday_columns,
-                days_of_week
-            ):
+        
+        weekday_columns = st.columns(7)
+        days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        #JEEEEZ OKAY THINK OF LOGIC. 7 cols. then we have one day each
+        for column, weekday in zip(
+            weekday_columns,
+            days_of_week
+        ):
+            with column:
+                st.write(weekday)
+
+        # date handling: find first day of month and number of days in that month. 
+        first_weekday, number_of_days = calendar.monthrange(
+            year, month
+        )
+        #st.write(first_weekday, number_of_days)
+
+        # creat empty days before first day. start by creating a list of all empty days before the first weekday. 
+        cells = [None] * first_weekday
+
+        #then the rest. 
+        for day_number in range(1, number_of_days + 1):
+            # st.write(day_number)
+            current_date = date(year, month, day_number)
+            cells.append(current_date)
+
+            # # if current_date between start and end date then append to cells. else, none. 
+            # if start_date <= current_date <= end_date:
+            #     cells.append(current_date)
+            # else:
+            #     cells.append(None)
+
+        # give empty cells at end of month. WTF would this logic be? 
+        # i want to fill in all days in a 7*x grid. oh, check if cells are divisible by 7, else append none. LOOP TIME. 
+        while len(cells) % 7 != 0:
+            cells.append(None)
+        
+        #start for loop to show all numbers within the month, in a 7 day grid. 
+        for start in range(0, len(cells), 7):
+            week = cells[start:start + 7]
+            columns = st.columns(7)
+
+            for column, calendar_date in zip(columns, week):
                 with column:
-                    st.write(weekday)
+                    if calendar_date is None:
+                        st.write(" ")
+                        continue
 
-            # date handling: find first day of month and number of days in that month. 
-            first_weekday, number_of_days = calendar.monthrange(
-                year, month
-            )
-            #st.write(first_weekday, number_of_days)
+                    date_string = calendar_date.isoformat()
+                    current_status = selections.get(date_string)
+                    symbol = status_symbols.get(current_status, "🔴")
 
-            # creat empty days before first day. start by creating a list of all empty days before the first weekday. 
-            cells = [None] * first_weekday
-
-            #then the rest. 
-            for day_number in range(1, number_of_days + 1):
-                # st.write(day_number)
-                current_date = date(year, month, day_number)
-                # if current_date between start and end date then append to cells. else, none. 
-                if start_date <= current_date <= end_date:
-                    cells.append(current_date)
-                else:
-                    cells.append(None)
-
-            # give empty cells at end of month. WTF would this logic be? 
-            # i want to fill in all days in a 7*x grid. oh, check if cells are divisible by 7, else append none. LOOP TIME. 
-            while len(cells) % 7 != 0:
-                cells.append(None)
-            #start for loop to show all numbers within the month, in a 7 day grid. 
-            for start in range(0, len(cells), 7):
-                week = cells[start:start + 7]
-
-                for column, calendar_date in zip(weekday_columns, week):
-                    with column:
-                        if calendar_date is None:
-                            st.write(" ")
-                            continue
-
-                        date_string = calendar_date.isoformat()
-                        current_status = selections.get(date_string)
-
-                        symbol = status_symbols.get(current_status, "")
-
-                        st.button(
-                            f"{calendar_date.day} {symbol}",
-                            key=f"date_{poll_id}_{date_string}",
-                            use_container_width=True,
-                            on_click=update_date_status,
-                            args=(
-                                poll_id,
-                                date_string,
-                                selected_status
-                            )
+                    st.button(
+                        f"{calendar_date.day} {symbol}",
+                        key=f"date_{poll_id}_{date_string}",
+                        use_container_width=True,
+                        on_click=update_date_status,
+                        args=(
+                            poll_id,
+                            date_string,
+                            selected_status
                         )
-                    # next month
-                    # if month == 12:
-                    #     current_month = date(year + 1, 1, 1)
-                    # else:
-                    #     current_month = date(year, month + 1, 1)
-
-                st.divider()
-
-                # Show a small summary of the current selections
-                st.subheader("Your selections")
-
-                for status in ["can", "cannot", "mebs"]:
-                    count = sum(
-                        1 for value in selections.values()
-                        if value == status
                     )
 
-                st.write(f"{status_symbols[status]} {status}: {count} dates")
+        selections = st.session_state.get(
+            f"availability_{poll_id}",
+            {}
+            )
+
+        can_dates = [
+            day for day, status in selections.items()
+            if status == "can"
+        ]
+
+        # cannot_dates = [
+        #     day for day, status in selections.items()
+        #     if status == "cannot"
+        # ]
+
+        mebs_dates = [
+            day for day, status in selections.items()
+            if status == "mebs"
+        ]
+
+        st.divider()
+        st.subheader("Check your working pls.")
+
+        col1, col2 = st.columns(2)
+        with col1: 
+            st.write("🟢 can")
+            st.write(", ".join(can_dates) or "None")
+
+        # st.write("🔴 cannot")
+        # st.write(", ".join(cannot_dates) or "None")
+        with col2: 
+            st.write("🟡 mebs")
+            st.write(", ".join(mebs_dates) or "None")
+
+        if st.button(
+            "Confirm + chop",
+            type="primary",
+            use_container_width=False
+        ):
+            if not alias.strip():
+                st.error("dun be naughty tell me who you are.")
+
+            else:
+                try:
+                    save_response(
+                        poll_id=poll_id,
+                        participant_token=participant_token,
+                        alias=alias.strip(),
+                        availability=selections
+                    )
+
+                    st.success(
+                        "set. no takebacksies. (no, really, i haven't coded that part yet.)"
+                    )
+
+                    # st.rerun()
+
+                except Exception as error:
+                    st.error(
+                        f"Nat 1 rolled: {error}"
+                    )
+
+    st.divider()
+    st.stop()
+
+              
+
             # ======================================= STOPPED HERE=========================================
 
 
 
 # ======================================= POLL CREATION FORM ========================================
 #TODO: NEEDS IFS TO MAKE DISAPPEAR FROM USER FORM. AAAAAAAAAAAA
+# st.session_state.clear()
 
 with st.form("POLL CREATION FORM"):
 
@@ -236,9 +309,11 @@ with st.form("POLL CREATION FORM"):
         # width=True
     )
 
+    
 
 #=========================================POLL CREATION FORM SUBMITTED ==================================
 if submitted:
+    st.write("Form submitted:", submitted)
     clean_title = title.strip()
 
     if not title.strip():
@@ -246,8 +321,8 @@ if submitted:
 
     elif poll_name_exists(clean_title):
         st.error(
-            "⛔ you wouldn't give your children the same name. ⛔"
-            "choose another name for this poor poll."
+            "⛔ you wouldn't give your children the same name."
+            "choose another name for this poor poll.⛔"
         )
 
     else:
@@ -308,7 +383,7 @@ if submitted:
                 )
 
         except Exception as error:
-            st.error(f"Something went wrong: {error}")
+            st.error(f"Nat 1 rolled: {error}")
  
 
 

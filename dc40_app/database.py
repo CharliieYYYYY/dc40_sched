@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import streamlit as st
 
+
 DB_PATH = Path(__file__).resolve().parent / "instance" / "calendar.db"
 
 
@@ -20,6 +21,7 @@ def get_db():
 
 def init_db():
     conn = get_db()
+    conn.execute("PRAGMA journal_mode = WAL")
 
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS polls (
@@ -48,7 +50,7 @@ def init_db():
             response_id INTEGER NOT NULL,
             date TEXT NOT NULL,
             status TEXT NOT NULL CHECK (
-                status IN ('can', 'cannot', 'mebs')
+                status IN ('can', 'mebs')
             ),
             PRIMARY KEY (response_id, date),
             FOREIGN KEY (response_id) REFERENCES responses(id)
@@ -71,7 +73,7 @@ def init_db():
         conn.execute(
             """
             ALTER TABLE responses
-            ADD COLUMN alias TEXT NOT NULL DEFAULT 'Nony'
+            ADD COLUMN alias TEXT NOT NULL DEFAULT ''
             """
         )
 
@@ -195,60 +197,86 @@ def verify_admin_token(poll, supplied_token):
     )
 
 
-
-
-def save_response(poll_id, participant_token, alias, availability):
-    from datetime import datetime, timezone
-
-    submitted_at = datetime.now(timezone.utc).isoformat()
-
+def save_response(
+    poll_id,
+    participant_token,
+    alias,
+    availability
+):
     conn = get_db()
+
     try:
+        now = datetime.now(timezone.utc).isoformat()
+
+        # insert new response, or update old. 
         conn.execute(
             """
             INSERT INTO responses (
-                poll_id, participant_token, alias, submitted_at
+                poll_id,
+                participant_token,
+                alias,
+                submitted_at
             )
             VALUES (?, ?, ?, ?)
+
             ON CONFLICT(poll_id, participant_token)
             DO UPDATE SET
                 alias = excluded.alias,
                 submitted_at = excluded.submitted_at
             """,
-            (poll_id, participant_token, alias, submitted_at)
+            (
+                poll_id,
+                participant_token,
+                alias,
+                now
+            )
         )
 
-        response = conn.execute(
+        # get response ID
+        row = conn.execute(
             """
-            SELECT id FROM responses
-            WHERE poll_id = ? AND participant_token = ?
+            SELECT id
+            FROM responses
+            WHERE poll_id = ?
+              AND participant_token = ?
             """,
             (poll_id, participant_token)
         ).fetchone()
 
-        response_id = response["id"]
+        response_id = row["id"]
 
-        # Replace the participant's previous availability choices
+        # delete old avail
         conn.execute(
-            "DELETE FROM availability WHERE response_id = ?",
+            """
+            DELETE FROM availability
+            WHERE response_id = ?
+            """,
             (response_id,)
         )
 
+        # insert new avail
         conn.executemany(
             """
-            INSERT INTO availability (response_id, date, status)
+            INSERT INTO availability (
+                response_id,
+                date,
+                status
+            )
             VALUES (?, ?, ?)
             """,
             [
                 (response_id, date_string, status)
                 for date_string, status in availability.items()
+                if status in ("available", "undecided")
             ]
         )
 
         conn.commit()
-    except Exception:
+
+    except sqlite3.Error:
         conn.rollback()
         raise
+
     finally:
         conn.close()
 
@@ -300,4 +328,85 @@ def update_date_status(poll_id, date_string, selected_status):
         selections[date_string] = selected_status
 
     st.session_state[state_key] = selections
+
+
+def get_admin_availability(
+    poll_id,
+    start_date,
+    end_date
+):
+    conn = get_db()
+
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                r.alias,
+                a.date,
+                a.status
+            FROM responses r
+            LEFT JOIN availability a
+                ON r.id = a.response_id
+            WHERE r.poll_id = ?
+            ORDER BY r.alias
+            """,
+            (poll_id,)
+        ).fetchall()
+
+        # dict of user avail
+        participants = {}
+
+        for row in rows:
+            alias = row["alias"]
+
+            if alias not in participants:
+                participants[alias] = {}
+
+            if row["date"] is not None:
+                participants[alias][row["date"]] = row["status"]
+
+        total_participants = len(participants)
+
+        results = {}
+
+        current_date = start_date
+
+        while current_date <= end_date:
+
+            date_string = current_date.isoformat()
+
+            can = []
+            mebs = []
+            cannot = []
+
+            for alias, responses in participants.items():
+
+                status = responses.get(date_string)
+
+                if status == "can":
+                    can.append(alias)
+
+                elif status == "mebs":
+                    mebs.append(alias)
+
+                else:
+                    # fill all unfilled with unavail. 
+                    cannot.append(alias)
+
+            results[date_string] = {
+                "can": can,
+                "mebs": mebs,
+                "cannot": cannot,
+                "can_count": len(can),
+                "mebs_count": len(mebs),
+                "cannot_count": len(cannot),
+                "total": total_participants
+            }
+
+            current_date += timedelta(days=1)
+
+        return results
+
+    finally:
+        conn.close()
 
